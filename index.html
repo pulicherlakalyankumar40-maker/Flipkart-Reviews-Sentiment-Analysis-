@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Flipkart Review Sentiment Predictor</title>
+    <link href="https://fonts.googleapis.com/css?family=Roboto:400,700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            background: linear-gradient(135deg, #0f2027, #2c5364, #f7971e);
+            min-height: 100vh;
+            font-family: 'Roboto', Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .container {
+            background: rgba(255,255,255,0.92);
+            border-radius: 18px;
+            box-shadow: 0 7px 32px rgba(48,58,90,0.16);
+            padding: 38px 42px 32px 42px;
+            width: 420px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            animation: slideDown 1s cubic-bezier(.85, -0.03, .33, 1.18);
+        }
+        @keyframes slideDown {
+            0% { transform: translateY(-80px) scale(0.85); opacity: 0; }
+            100% { transform: translateY(0) scale(1); opacity: 1; }
+        }
+        h2 {
+            margin-bottom: 14px;
+            color: #214173;
+            letter-spacing: 1px;
+            font-size: 1.8em;
+            text-shadow: 0 2px 16px #d2e6ff5e;
+            font-weight: 700;
+        }
+        textarea {
+            width: 100%;
+            min-height: 115px;
+            border-radius: 10px;
+            border: 2px solid #aed0f3;
+            padding: 12px 13px;
+            font-size: 1.08em;
+            line-height: 1.5;
+            resize: vertical;
+            transition: border 0.2s;
+        }
+        textarea:focus {
+            outline: none;
+            border: 2px solid #f7971e;
+            box-shadow: 0 1px 10px #f4ba6c6a;
+        }
+        button {
+            margin-top: 15px;
+            padding: 11px 28px;
+            border: none;
+            border-radius: 22px;
+            background: linear-gradient(90deg, #51f71e 20%, #11ff00 95%);
+            color: #183155;
+            font-weight: bold;
+            font-size: 1.15em;
+            letter-spacing: .8px;
+            cursor: pointer;
+            box-shadow: 0 5px 24px #1ef7a06b;
+            transition: transform 0.16s, background 0.16s;
+        }
+        button:hover {
+            transform: scale(1.07);
+            background: linear-gradient(270deg, #ffd200 40%, #f7971e 100%);
+        }
+        .result {
+            margin-top: 32px;
+            padding: 20px 10px;
+            width: 100%;
+            border-radius: 11px;
+            background: linear-gradient(95deg, #daeaff, #fff4d1 50%);
+            box-shadow: 0 2px 18px #88aaff2e;
+            text-align: center;
+            font-size: 1.17em;
+            opacity: 0;
+            animation: fadeInResult 0.7s forwards;
+        }
+        @keyframes fadeInResult {
+            from { opacity: 0; transform: translateY(45px);}
+            to { opacity: 1; transform: translateY(0);}
+        }
+        .success { color: #218572; }
+        .failure { color: #ee3b41; }
+        .thankyou {
+            margin-top: 15px;
+            font-size: 1.05em;
+            color: #007bff;
+            text-align: center;
+            animation: fadeInResult 0.8s forwards;
+        }
+        .stars {
+            margin-top: 8px;
+            display: flex;
+            justify-content: center;
+        }
+        .star {
+            font-size: 28px;
+            color: #ccc;
+            opacity: 0;
+            transform: scale(0.6);
+            animation: popIn 0.3s forwards;
+        }
+        .star.filled {
+            color: gold;
+            text-shadow: 0 0 8px gold;
+        }
+        @keyframes popIn {
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>Give feedback to our product</h2>
+        <form id="reviewForm" autocomplete="off">
+            <textarea id="review" name="review" placeholder="Type your review for our product..." required></textarea><br>
+            <button type="submit">Submit & Predict Rating</button>
+        </form>
+        <div id="resultPlaceholder"></div>
+    </div>
+    <script>
+        document.getElementById('reviewForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const review = document.getElementById('review').value.trim();
+            const resultPlaceholder = document.getElementById('resultPlaceholder');
+            resultPlaceholder.innerHTML = "";
+            if (!review) return;
+            
+            const loadingDiv = document.createElement('div');
+            loadingDiv.className = 'result';
+            loadingDiv.style.opacity = '1';
+            loadingDiv.innerHTML = '⏳ Analyzing your feedback...';
+            resultPlaceholder.appendChild(loadingDiv);
+
+            try {
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+                    body: new URLSearchParams({review})
+                });
+                const data = await response.json();
+                setTimeout(() => {
+                    loadingDiv.innerHTML = `
+                        Predicted Sentiment: 
+                        <span class="${data.sentiment === 'Positive' ? 'success' : 'failure'}">${data.sentiment}</span><br>
+                        Estimated Rating:
+                    `;
+                    
+                    // Star animation
+                    const starsDiv = document.createElement('div');
+                    starsDiv.className = 'stars';
+                    const numStars = parseInt(data.rating); // extract number from "5 Stars"
+                    for (let i = 1; i <= 5; i++) {
+                        const star = document.createElement('span');
+                        star.classList.add('star');
+                        if (i <= numStars) star.classList.add('filled');
+                        star.innerHTML = '★';
+                        star.style.animationDelay = `${i * 0.1}s`;
+                        starsDiv.appendChild(star);
+                    }
+                    loadingDiv.appendChild(starsDiv);
+
+                    const thankMsg = document.createElement('div');
+                    thankMsg.className = 'thankyou';
+                    thankMsg.innerHTML = `🎉 Thank you for your feedback! Have a wonderful day 😊`;
+                    resultPlaceholder.appendChild(thankMsg);
+                }, 650);
+            } catch (ex) {
+                setTimeout(() => {
+                    loadingDiv.innerHTML = '<span class="failure">Something went wrong! Please try again.</span>';
+                }, 500);
+            }
+        });
+    </script>
+</body>
+</html>
